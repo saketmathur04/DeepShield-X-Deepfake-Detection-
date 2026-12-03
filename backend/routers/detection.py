@@ -1,6 +1,7 @@
 from pathlib import Path
-from fastapi import APIRouter, File, UploadFile, Form, HTTPException
+from fastapi import APIRouter, BackgroundTasks, File, UploadFile, Form, HTTPException
 from fastapi.responses import FileResponse
+from backend.services.aws_service import archive_and_enqueue
 from backend.services.inference_service import available_model_ids, predict_image, predict_video, predict_with_gradcam
 
 router = APIRouter(prefix="/api", tags=["detection"])
@@ -41,6 +42,7 @@ async def read_upload(file: UploadFile, allowed_types: set[str], allowed_extensi
 
 @router.post("/predict")
 async def run_prediction(
+    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     model: str = Form(...),
     threshold: float = Form(0.5)
@@ -50,7 +52,17 @@ async def run_prediction(
         if not 0 <= threshold <= 1:
             raise HTTPException(status_code=422, detail="Threshold must be between 0 and 1.")
         contents = await read_upload(file, IMAGE_TYPES, IMAGE_EXTENSIONS, MAX_IMAGE_BYTES)
-        result = predict_image(resolve_model(model), contents, threshold)
+        model_id = resolve_model(model)
+        result = predict_image(model_id, contents, threshold)
+        background_tasks.add_task(
+            archive_and_enqueue,
+            contents,
+            file.filename or "image.jpg",
+            "image",
+            model_id,
+            result.get("prediction"),
+            result.get("fake_probability"),
+        )
         return result
     except HTTPException:
         raise
@@ -63,6 +75,7 @@ async def run_prediction(
 
 @router.post("/gradcam")
 async def run_gradcam(
+    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     model: str = Form(...),
     threshold: float = Form(0.5)
@@ -70,7 +83,17 @@ async def run_gradcam(
     """Run real Grad-CAM and return base64 images."""
     try:
         contents = await read_upload(file, IMAGE_TYPES, IMAGE_EXTENSIONS, MAX_IMAGE_BYTES)
-        result = predict_with_gradcam(resolve_model(model), contents, threshold)
+        model_id = resolve_model(model)
+        result = predict_with_gradcam(model_id, contents, threshold)
+        background_tasks.add_task(
+            archive_and_enqueue,
+            contents,
+            file.filename or "image.jpg",
+            "gradcam",
+            model_id,
+            result.get("prediction"),
+            result.get("fake_probability"),
+        )
         return result
     except HTTPException:
         raise
@@ -84,6 +107,7 @@ async def run_gradcam(
 
 @router.post("/predict-video")
 async def run_video_prediction(
+    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     model: str = Form(...),
     threshold: float = Form(0.5),
@@ -95,7 +119,18 @@ async def run_video_prediction(
             raise HTTPException(status_code=422, detail="Threshold must be between 0 and 1.")
         contents = await read_upload(file, VIDEO_TYPES, VIDEO_EXTENSIONS, MAX_VIDEO_BYTES)
         suffix = Path(file.filename or "upload.mp4").suffix
-        return predict_video(resolve_model(model), contents, suffix, threshold, max_frames)
+        model_id = resolve_model(model)
+        result = predict_video(model_id, contents, suffix, threshold, max_frames)
+        background_tasks.add_task(
+            archive_and_enqueue,
+            contents,
+            file.filename or "video.mp4",
+            "video",
+            model_id,
+            result.get("prediction"),
+            result.get("fake_probability"),
+        )
+        return result
     except HTTPException:
         raise
     except (ValueError, FileNotFoundError) as exc:

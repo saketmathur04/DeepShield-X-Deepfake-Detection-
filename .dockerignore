@@ -1,0 +1,14 @@
+.git
+.venv
+venv
+Frontend/node_modules
+Frontend/.output
+Frontend/.wrangler
+**/__pycache__
+**/*.pyc
+Research/experiments/checkpoints/*.pth
+Research/experiments/checkpoints/**/*.pth
+Research/experiments/checkpoints/**/*.pt
+Research/data/raw
+Research/data/faces
+backend/static/forensics/*.mp4

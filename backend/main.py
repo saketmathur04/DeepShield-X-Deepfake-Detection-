@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from backend.routers import models, experiments, detection, analysis, reports
+from backend.services.aws_service import aws_status
 from backend.services.data_loader import get_docs_images_dir
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
@@ -53,7 +54,7 @@ app.include_router(reports.router)
 @app.get("/api/health")
 def health_check():
     """Health check endpoint used by the frontend."""
-    return {"status": "ok", "engine": "DeepShield-X", "version": "1.0.0"}
+    return {"status": "ok", "engine": "DeepShield-X", "version": "1.0.0", "aws": aws_status()}
 
 if __name__ == "__main__":
     import uvicorn
