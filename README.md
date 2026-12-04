@@ -1,5 +1,7 @@
 # DeepShield-X
 
+**Live Deployment:** https://deepshield.saket.tech/
+
 DeepShield-X is a deepfake detection and facial forensics project built on **FaceForensics++ (C23)**. It combines a reproducible PyTorch benchmarking pipeline (evaluating six CNN and Vision Transformer backbones under an identity-disjoint split) with a full-stack **FastAPI + React** web application for running inference, inspecting Grad-CAM heatmaps, and exploring experiment diagnostics.
 
 ---
